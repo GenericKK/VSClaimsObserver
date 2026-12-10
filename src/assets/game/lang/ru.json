@@ -1,0 +1,13 @@
+{
+  "maplayer-claims": "Приваты",
+  "maplayer-npcclaims": "Приваты НПС",
+  "maplayer-accessclaims": "Включить Режим доступа",
+  "claimsobserver-allowed-groups": "Группы:",
+  "claimsobserver-allowed-players": "Игроки:",
+  "claimsobserver-everyone": "Все игроки",
+  "claimsobserver-more": "…и ещё {0}",
+  "claimsobserver-group-unknown": "группа #{0}",
+  "claimsobserver-perm-all": "полный доступ",
+  "claimsobserver-perm-use": "ограниченный",
+  "claimsobserver-perm-traverse": "только двери"
+}
