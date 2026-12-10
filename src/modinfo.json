@@ -8,7 +8,7 @@
     "description": "Mod for claims navigation. Includes Radar and Map. Client-Sided",
     "version": "1.4.0",
     "dependencies": {
-        "game": "1.22.3"
+        "game": "1.22.0"
     },
     "requiredOnServer": false
 }

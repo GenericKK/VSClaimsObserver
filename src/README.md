@@ -1,6 +1,6 @@
 # Claims Observer 1.4.0
 
-Client-side mod for Vintage Story 1.22.3. Enable the NPC Land Claims layer and hover over a highlighted area to see its owner. The tooltip respects the ShowClaimDescription and ShowCoordinates settings.
+Client-side mod for Vintage Story 1.22.0 – 1.23.0-pre.3. Enable the NPC Land Claims layer and hover over a highlighted area to see its owner. The tooltip respects the ShowClaimDescription and ShowCoordinates settings.
 
 ## Build
 
