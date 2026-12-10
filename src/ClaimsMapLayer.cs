@@ -354,7 +354,7 @@ public class ClaimsMapLayer : MapLayer
 		return false;
 	}
 
-	private static string FormatAccessFlags(EnumBlockAccessFlags flags)
+	internal static string FormatAccessFlags(EnumBlockAccessFlags flags)
 	{
 		if ((flags & EnumBlockAccessFlags.BuildOrBreak) != EnumBlockAccessFlags.None)
 		{

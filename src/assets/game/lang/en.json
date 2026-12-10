@@ -9,5 +9,18 @@
   "claimsobserver-group-unknown": "group #{0}",
   "claimsobserver-perm-all": "full access",
   "claimsobserver-perm-use": "limited",
-  "claimsobserver-perm-traverse": "doors only"
+  "claimsobserver-perm-traverse": "doors only",
+  "claimsobserver-claimaccess-header": "Claims where {0} has access ({1}):",
+  "claimsobserver-claimaccess-none": "No claims where {0} is in the access list",
+  "claimsobserver-claimaccess-via-group": "via group {0}",
+  "claimsobserver-hotkey-showclaims": "Show claims",
+  "claimsobserver-cmd-findclaims": "Find player claims",
+  "claimsobserver-cmd-claimaccess": "Find claims where a player has access",
+  "claimsobserver-cmd-accessmode": "Enable/disable access mode colors",
+  "claimsobserver-findclaims-entry": "{0} claim [{1}] at:",
+  "claimsobserver-findclaims-none": "No claims for {0} found",
+  "claimsobserver-teleport": "Teleport",
+  "claimsobserver-accessmode-on": "Claims colors set to access accurate",
+  "claimsobserver-accessmode-off": "Claims colors set to random",
+  "claimsobserver-map-failed": "Failed to open the world map"
 }

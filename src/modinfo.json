@@ -6,7 +6,7 @@
         "GenericK", "ExUriel", "Skif_97", "Hukko"
     ],
     "description": "Mod for claims navigation. Includes Radar and Map. Client-Sided",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "dependencies": {
         "game": "1.22.0"
     },

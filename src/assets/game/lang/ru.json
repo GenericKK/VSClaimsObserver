@@ -9,5 +9,18 @@
   "claimsobserver-group-unknown": "группа #{0}",
   "claimsobserver-perm-all": "полный доступ",
   "claimsobserver-perm-use": "ограниченный",
-  "claimsobserver-perm-traverse": "только двери"
+  "claimsobserver-perm-traverse": "только двери",
+  "claimsobserver-claimaccess-header": "Приваты, где у {0} есть доступ ({1}):",
+  "claimsobserver-claimaccess-none": "{0} не прописан ни в одном привате",
+  "claimsobserver-claimaccess-via-group": "через группу {0}",
+  "claimsobserver-hotkey-showclaims": "Показать приваты",
+  "claimsobserver-cmd-findclaims": "Найти приваты игрока",
+  "claimsobserver-cmd-claimaccess": "Найти приваты, где у игрока есть доступ",
+  "claimsobserver-cmd-accessmode": "Включить/выключить цвета режима доступа",
+  "claimsobserver-findclaims-entry": "{0}: приват [{1}] на",
+  "claimsobserver-findclaims-none": "Приваты {0} не найдены",
+  "claimsobserver-teleport": "Телепорт",
+  "claimsobserver-accessmode-on": "Цвета приватов: по вашему доступу",
+  "claimsobserver-accessmode-off": "Цвета приватов: случайные",
+  "claimsobserver-map-failed": "Не удалось открыть карту мира"
 }
