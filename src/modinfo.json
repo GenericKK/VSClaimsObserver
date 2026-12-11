@@ -1,0 +1,14 @@
+{
+    "type": "code",
+    "modid": "claimobservermodid",
+    "name": "Claims Observer",
+    "authors": [
+        "GenericK", "ExUriel", "Skif_97", "Hukko"
+    ],
+    "description": "Mod for claims navigation. Includes Radar and Map. Client-Sided",
+    "version": "1.5.0",
+    "dependencies": {
+        "game": "1.22.0"
+    },
+    "requiredOnServer": false
+}
