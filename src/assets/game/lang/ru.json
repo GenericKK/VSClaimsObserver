@@ -15,12 +15,13 @@
   "claimsobserver-claimaccess-via-group": "через группу {0}",
   "claimsobserver-hotkey-showclaims": "Показать приваты",
   "claimsobserver-cmd-findclaims": "Найти приваты игрока",
-  "claimsobserver-cmd-claimaccess": "Найти приваты, где у игрока есть доступ",
+  "claimsobserver-cmd-claimaccess": "Найти приваты, где у игрока есть доступ. Без ника — ваш доступ, nogroups — без приватов, доступных только через группу",
   "claimsobserver-cmd-accessmode": "Включить/выключить цвета режима доступа",
   "claimsobserver-findclaims-entry": "{0}: приват [{1}] на",
   "claimsobserver-findclaims-none": "Приваты {0} не найдены",
   "claimsobserver-teleport": "Телепорт",
   "claimsobserver-accessmode-on": "Цвета приватов: по вашему доступу",
   "claimsobserver-accessmode-off": "Цвета приватов: случайные",
-  "claimsobserver-map-failed": "Не удалось открыть карту мира"
+  "claimsobserver-map-failed": "Не удалось открыть карту мира",
+  "claimsobserver-more-in-log": "…и ещё {0}, полный список в Logs/client-main.log"
 }

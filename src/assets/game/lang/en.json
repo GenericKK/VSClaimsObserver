@@ -15,12 +15,13 @@
   "claimsobserver-claimaccess-via-group": "via group {0}",
   "claimsobserver-hotkey-showclaims": "Show claims",
   "claimsobserver-cmd-findclaims": "Find player claims",
-  "claimsobserver-cmd-claimaccess": "Find claims where a player has access",
+  "claimsobserver-cmd-claimaccess": "Find claims where a player has access. Without a name shows your own access, nogroups leaves out claims open to you only through a group",
   "claimsobserver-cmd-accessmode": "Enable/disable access mode colors",
   "claimsobserver-findclaims-entry": "{0} claim [{1}] at:",
   "claimsobserver-findclaims-none": "No claims for {0} found",
   "claimsobserver-teleport": "Teleport",
   "claimsobserver-accessmode-on": "Claims colors set to access accurate",
   "claimsobserver-accessmode-off": "Claims colors set to random",
-  "claimsobserver-map-failed": "Failed to open the world map"
+  "claimsobserver-map-failed": "Failed to open the world map",
+  "claimsobserver-more-in-log": "…and {0} more, the full list is in Logs/client-main.log"
 }
