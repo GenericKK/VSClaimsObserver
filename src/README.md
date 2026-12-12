@@ -1,12 +1,14 @@
-# Claims Observer 1.5.0
+# Claims Observer 1.5.1
 
 Client-side mod for Vintage Story 1.22.0 – 1.23.0-pre.3. Enable the NPC Land Claims layer and hover over a highlighted area to see its owner. The tooltip respects the ShowClaimDescription and ShowCoordinates settings.
 
 ## Commands
 
 - `.findclaims <name>` lists the claims owned by a player.
-- `.claimaccess [name]` lists other players' claims where the player is in the access list. Without a name it shows your own access, including access through your groups. The client does not know other players' group membership, so for them only direct entries are shown.
+- `.claimaccess [name]` lists other players' claims where the player is in the access list. Without a name it shows your own access, including access through your groups. The client does not know other players' group membership, so for them only direct entries are shown. `.claimaccess nogroups` shows your own access without the claims open to you only through a group.
 - `.accessmode` switches claim colors between random and access-based.
+
+`.findclaims` and `.claimaccess` show the first 28 claims in chat and write the full list to `Logs/client-main.log`.
 
 ## Build
 

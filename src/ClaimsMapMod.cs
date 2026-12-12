@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.Client.NoObf;
 using Vintagestory.GameContent;
@@ -36,6 +36,12 @@ public class ClaimsMapMod : ModSystem
 
 	private const string NavigatorNamesFile = "claimnavigator-names.json";
 
+	/// <summary>The chat keeps 30 messages: a header, the claims and the "more in the log" line have to fit.</summary>
+	private const int MaxClaimsInChat = 28;
+
+	/// <summary>Not a real subcommand: the game would hand the word to the optional player name argument first.</summary>
+	private const string NoGroupsWord = "nogroups";
+
 	private Dictionary<string, string> liveNames = new Dictionary<string, string>();
 
 	private Dictionary<string, string> navigatorNames = new Dictionary<string, string>();
@@ -62,7 +68,7 @@ public class ClaimsMapMod : ModSystem
 		api.Input.RegisterHotKey("showClaims", Lang.Get("claimsobserver-hotkey-showclaims"), GlKeys.Y, HotkeyType.GUIOrOtherControls);
 		api.Input.SetHotKeyHandler("showClaims", OnOffClaimRadar);
 		TryCreateCommand("findclaims")?.WithDescription(Lang.Get("claimsobserver-cmd-findclaims")).WithArgs(api.ChatCommands.Parsers.Word("playername")).HandleWith(OnFindClaims);
-		TryCreateCommand("claimaccess")?.WithDescription(Lang.Get("claimsobserver-cmd-claimaccess")).WithArgs(api.ChatCommands.Parsers.OptionalWord("playername")).HandleWith(OnClaimAccess);
+		TryCreateCommand("claimaccess")?.WithDescription(Lang.Get("claimsobserver-cmd-claimaccess")).WithArgs(api.ChatCommands.Parsers.OptionalWord("playername|" + NoGroupsWord)).HandleWith(OnClaimAccess);
 		TryCreateCommand("accessmode")?.WithDescription(Lang.Get("claimsobserver-cmd-accessmode")).HandleWith(OnAccessModeClaims);
 		api.ModLoader.GetModSystem<WorldMapManager>();
 		claims = new List<LandClaim>();
@@ -142,6 +148,11 @@ public class ClaimsMapMod : ModSystem
 				}
 			}
 		}
+		RefreshNavigatorNames();
+	}
+
+	private void RefreshNavigatorNames()
+	{
 		long elapsedMilliseconds = capi.ElapsedMilliseconds;
 		if (navigatorNamesCheckedMs != 0L && elapsedMilliseconds - navigatorNamesCheckedMs < 5000)
 		{
@@ -202,33 +213,31 @@ public class ClaimsMapMod : ModSystem
 		}
 	}
 
+	/// <summary>.findclaims name — claims owned by the player.</summary>
 	private TextCommandResult OnFindClaims(TextCommandCallingArgs args)
 	{
-		string text = "Player " + (string)args.Parsers[0].GetValue();
-		Vec3i vec3i = new Vec3i(capi.World.DefaultSpawnPosition.AsBlockPos.X, 0, capi.World.DefaultSpawnPosition.AsBlockPos.Z);
-		bool flag = false;
-		foreach (LandClaim item in capi.World.Claims.All.ToList())
+		string owner = "Player " + (string)args.Parsers[0].GetValue();
+		LandClaim[] claims = SnapshotClaims();
+		int chatGroup = args.Caller.FromChatGroupId;
+		Vec3i spawn = SpawnOffset();
+		TyronThreadPool.QueueTask(delegate
 		{
-			if (item.LastKnownOwnerName == text)
+			List<LandClaim> found = ClaimSearch.OwnedBy(claims, owner);
+			List<string> chat = new List<string>();
+			if (found.Count == 0)
 			{
-				flag = true;
-				Vec3i vec3i2 = item.Center.ToVec3i() - vec3i;
-				BlockPos center = item.Center;
-				capi.TriggerChatMessage(Lang.Get("claimsobserver-findclaims-entry", Escape(text), Escape(item.Description ?? "")) + $" <a href=\"claimsobserver://goto:{center.X},{center.Y},{center.Z}\"> ({vec3i2.X} {vec3i2.Y} {vec3i2.Z}) </a> <a href=\"claimsobserver://tpto:{vec3i2.X},{vec3i2.Y},{vec3i2.Z}\"> ({Lang.Get("claimsobserver-teleport")}) </a>");
-				ILogger logger = capi.Logger;
-				InlineArray5<object> buffer2 = default(InlineArray5<object>);
-				buffer2[0] = text;
-				buffer2[1] = item.Description;
-				buffer2[2] = vec3i2.X;
-				buffer2[3] = vec3i2.Y;
-				buffer2[4] = vec3i2.Z;
-				logger.Event(string.Format("{0} Claim [{1}] at: ({2} {3} {4})", (ReadOnlySpan<object?>)buffer2));
+				chat.Add(Lang.Get("claimsobserver-findclaims-none", Escape(owner)));
 			}
-		}
-		if (!flag)
-		{
-			capi.TriggerChatMessage(Lang.Get("claimsobserver-findclaims-none", Escape(text)));
-		}
+			foreach (LandClaim claim in found.Take(MaxClaimsInChat))
+			{
+				chat.Add(Lang.Get("claimsobserver-findclaims-entry", Escape(owner), Escape(claim.Description ?? "")) + " " + PositionLinks(claim.Center, spawn));
+			}
+			ShowInChat(chat, found.Count, chatGroup);
+			foreach (LandClaim claim in found)
+			{
+				LogClaim(claim, spawn, "");
+			}
+		}, "claimsobserver-findclaims");
 		return TextCommandResult.Success();
 	}
 
@@ -236,118 +245,131 @@ public class ClaimsMapMod : ModSystem
 	/// .claimaccess [name] — claims of other owners where the player is in the access list.
 	/// Without a name, or with your own name, claims that give access to one of your groups are included too.
 	/// Other players' group membership is not sent to the client, so for them only direct entries are shown.
+	/// .claimaccess nogroups — your own access without the claims that are open to you only through a group.
 	/// </summary>
 	private TextCommandResult OnClaimAccess(TextCommandCallingArgs args)
 	{
-		List<LandClaim> all = capi.World.Claims?.All?.Where((LandClaim c) => c != null).ToList() ?? new List<LandClaim>();
-		RefreshNames();
+		// Everything owned by the game or by this class is read here, on the main thread
 		IPlayer me = capi.World.Player;
 		string query = (args.Parsers[0].GetValue() as string)?.Trim();
-		bool self = string.IsNullOrEmpty(query) || string.Equals(query, me.PlayerName, StringComparison.OrdinalIgnoreCase) || query == me.PlayerUID;
-		HashSet<string> uids = self ? new HashSet<string> { me.PlayerUID } : FindPlayerUids(query, all);
-		string shownName = self ? me.PlayerName : (uids.Select((string u) => PlayerName(u, null)).FirstOrDefault((string n) => n != null && !uids.Contains(n)) ?? query);
-		Dictionary<int, PlayerGroupMembership> myGroups = new Dictionary<int, PlayerGroupMembership>();
-		if (self)
+		bool noGroups = string.Equals(query, NoGroupsWord, StringComparison.OrdinalIgnoreCase);
+		bool self = noGroups || string.IsNullOrEmpty(query) || string.Equals(query, me.PlayerName, StringComparison.OrdinalIgnoreCase) || query == me.PlayerUID;
+		LandClaim[] claims = SnapshotClaims();
+		int chatGroup = args.Caller.FromChatGroupId;
+		Vec3i spawn = SpawnOffset();
+		Dictionary<int, string> groups = new Dictionary<int, string>();
+		List<KeyValuePair<string, string>> online = new List<KeyValuePair<string, string>>();
+		if (self && !noGroups)
 		{
 			foreach (PlayerGroupMembership g in me.GetGroups() ?? Array.Empty<PlayerGroupMembership>())
 			{
-				myGroups[g.GroupUid] = g;
+				groups[g.GroupUid] = g.GroupName;
 			}
 		}
-		Vec3i spawn = new Vec3i(capi.World.DefaultSpawnPosition.AsBlockPos.X, 0, capi.World.DefaultSpawnPosition.AsBlockPos.Z);
-		List<string> lines = new List<string>();
-		foreach (LandClaim claim in all)
+		if (!self)
 		{
-			if (claim.OwnedByPlayerUid != null && uids.Contains(claim.OwnedByPlayerUid))
+			RefreshNavigatorNames();
+			foreach (IPlayer p in capi.World.AllOnlinePlayers ?? Array.Empty<IPlayer>())
 			{
-				continue;
-			}
-			EnumBlockAccessFlags flags = EnumBlockAccessFlags.None;
-			List<string> via = new List<string>();
-			if (claim.PermittedPlayerUids != null)
-			{
-				foreach (string uid in uids)
+				if (p?.PlayerUID != null)
 				{
-					if (claim.PermittedPlayerUids.TryGetValue(uid, out var f) && f != EnumBlockAccessFlags.None)
-					{
-						flags |= f;
-					}
+					online.Add(new KeyValuePair<string, string>(p.PlayerUID, p.PlayerName));
 				}
 			}
-			if (claim.PermittedPlayerGroupIds != null)
-			{
-				foreach (KeyValuePair<int, EnumBlockAccessFlags> g in claim.PermittedPlayerGroupIds)
-				{
-					if (g.Value != EnumBlockAccessFlags.None && myGroups.TryGetValue(g.Key, out var membership))
-					{
-						flags |= g.Value;
-						via.Add(Lang.Get("claimsobserver-claimaccess-via-group", membership.GroupName));
-					}
-				}
-			}
-			if (flags == EnumBlockAccessFlags.None)
-			{
-				continue;
-			}
-			BlockPos c = claim.Center;
-			Vec3i rel = c.ToVec3i() - spawn;
-			string owner = Escape(claim.LastKnownOwnerName ?? "?");
-			string desc = string.IsNullOrWhiteSpace(claim.Description) ? "" : " " + Escape(claim.Description);
-			string viaText = via.Count > 0 ? " (" + string.Join(", ", via) + ")" : "";
-			lines.Add($"[{owner}]{desc} — {ClaimsMapLayer.FormatAccessFlags(flags)}{viaText} <a href=\"claimsobserver://goto:{c.X},{c.Y},{c.Z}\">({rel.X} {rel.Y} {rel.Z})</a> <a href=\"claimsobserver://tpto:{rel.X},{rel.Y},{rel.Z}\">({Lang.Get("claimsobserver-teleport")})</a>");
 		}
-		if (lines.Count == 0)
+		Dictionary<string, string> savedNames = navigatorNames;
+		string myUid = me.PlayerUID;
+		string myName = me.PlayerName;
+		TyronThreadPool.QueueTask(delegate
 		{
-			capi.TriggerChatMessage(Lang.Get("claimsobserver-claimaccess-none", Escape(shownName)));
-		}
-		else
-		{
-			capi.TriggerChatMessage(Lang.Get("claimsobserver-claimaccess-header", Escape(shownName), lines.Count));
-			foreach (string line in lines)
+			Dictionary<string, string> players = self
+				? new Dictionary<string, string> { [myUid] = myName }
+				: ClaimSearch.FindPlayers(query, claims, savedNames.Concat(online));
+			string name = players.Values.FirstOrDefault() ?? query;
+			List<ClaimSearch.Access> found = ClaimSearch.WithAccess(claims, players.Keys, groups);
+			List<string> chat = new List<string>();
+			chat.Add(found.Count == 0
+				? Lang.Get("claimsobserver-claimaccess-none", Escape(name))
+				: Lang.Get("claimsobserver-claimaccess-header", Escape(name), found.Count));
+			foreach (ClaimSearch.Access access in found.Take(MaxClaimsInChat))
 			{
-				capi.TriggerChatMessage(line);
+				LandClaim claim = access.Claim;
+				string desc = string.IsNullOrWhiteSpace(claim.Description) ? "" : " " + Escape(claim.Description);
+				string via = access.Groups == null ? "" : " (" + string.Join(", ", access.Groups.Select((string g) => Lang.Get("claimsobserver-claimaccess-via-group", Escape(g)))) + ")";
+				chat.Add($"[{Escape(claim.LastKnownOwnerName ?? "?")}]{desc} — {ClaimsMapLayer.FormatAccessFlags(access.Flags)}{via} {PositionLinks(claim.Center, spawn)}");
 			}
-		}
+			ShowInChat(chat, found.Count, chatGroup);
+			if (found.Count > 0)
+			{
+				capi.Logger.Event("{0}", $"Claims where {name} has access ({found.Count}):");
+			}
+			foreach (ClaimSearch.Access access in found)
+			{
+				string via = access.Groups == null ? "" : ", via group " + string.Join(", ", access.Groups);
+				LogClaim(access.Claim, spawn, ", access: " + LogFlags(access.Flags) + via);
+			}
+		}, "claimsobserver-claimaccess");
 		return TextCommandResult.Success();
 	}
 
-	/// <summary>UIDs whose known name (or the UID itself) matches the query, case-insensitively.</summary>
-	private HashSet<string> FindPlayerUids(string query, List<LandClaim> all)
+	private LandClaim[] SnapshotClaims()
 	{
-		HashSet<string> result = new HashSet<string>();
-		bool Match(string name) => name != null && string.Equals(name.Trim(), query, StringComparison.OrdinalIgnoreCase);
-		foreach (LandClaim claim in all)
+		return capi.World.Claims?.All?.ToArray() ?? Array.Empty<LandClaim>();
+	}
+
+	private Vec3i SpawnOffset()
+	{
+		BlockPos spawn = capi.World.DefaultSpawnPosition.AsBlockPos;
+		return new Vec3i(spawn.X, 0, spawn.Z);
+	}
+
+	private static string PositionLinks(BlockPos pos, Vec3i spawn)
+	{
+		Vec3i rel = pos.ToVec3i() - spawn;
+		return $"<a href=\"claimsobserver://goto:{pos.X},{pos.Y},{pos.Z}\">({rel.X} {rel.Y} {rel.Z})</a> <a href=\"claimsobserver://tpto:{rel.X},{rel.Y},{rel.Z}\">({Lang.Get("claimsobserver-teleport")})</a>";
+	}
+
+	/// <summary>Passed as an argument, not as the format: braces in a claim name would make the logger drop the line.</summary>
+	private void LogClaim(LandClaim claim, Vec3i spawn, string suffix)
+	{
+		Vec3i rel = claim.Center.ToVec3i() - spawn;
+		capi.Logger.Event("{0}", $"{claim.LastKnownOwnerName} Claim [{claim.Description}] at: ({rel.X} {rel.Y} {rel.Z}){suffix}");
+	}
+
+	private static string LogFlags(EnumBlockAccessFlags flags)
+	{
+		return (flags & EnumBlockAccessFlags.BuildOrBreak) != 0 ? "full" : (flags & EnumBlockAccessFlags.Use) != 0 ? "use" : "traverse";
+	}
+
+	/// <summary>
+	/// Prints the lines from any thread. The chat lays out its whole history again on every message, which froze the game on
+	/// long lists, so all lines but the last go straight into the history and only the last one triggers the redraw.
+	/// </summary>
+	private void ShowInChat(List<string> lines, int totalClaims, int chatGroup)
+	{
+		if (totalClaims > MaxClaimsInChat)
 		{
-			if (claim.PermittedPlayerLastKnownPlayerName != null)
+			lines.Add(Lang.Get("claimsobserver-more-in-log", totalClaims - MaxClaimsInChat));
+		}
+		capi.Event.EnqueueMainThreadTask(delegate
+		{
+			LimitedList<string> history = null;
+			if (capi.World is ClientMain game)
 			{
-				foreach (KeyValuePair<string, string> kv in claim.PermittedPlayerLastKnownPlayerName)
+				game.ChatHistoryByPlayerGroup.TryGetValue(chatGroup, out history);
+			}
+			for (int i = 0; i < lines.Count; i++)
+			{
+				if (history != null && i < lines.Count - 1)
 				{
-					if (Match(kv.Value))
-					{
-						result.Add(kv.Key);
-					}
+					history.Add("<font color=\"#CCe0cfbb\">" + lines[i] + "</font>");
+				}
+				else
+				{
+					capi.TriggerChatMessage(lines[i]);
 				}
 			}
-			if (claim.PermittedPlayerUids != null && claim.PermittedPlayerUids.ContainsKey(query))
-			{
-				result.Add(query);
-			}
-		}
-		foreach (KeyValuePair<string, string> kv in liveNames.Concat(navigatorNames))
-		{
-			if (Match(kv.Value))
-			{
-				result.Add(kv.Key);
-			}
-		}
-		foreach (IPlayer p in capi.World.AllOnlinePlayers ?? Array.Empty<IPlayer>())
-		{
-			if (p != null && Match(p.PlayerName))
-			{
-				result.Add(p.PlayerUID);
-			}
-		}
-		return result;
+		}, "claimsobserver-chat");
 	}
 
 	private static string Escape(string s)
